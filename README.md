@@ -16,8 +16,8 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 
 - [x] Tarihli ve sıkıştırılmış yedek alma
 - [ ] Eski yedekleri otomatik temizleme
-- [ ] Yedek içeriğini listeleme
-- [ ] Yedekten geri yükleme
+- [x] Yedek içeriğini listeleme
+- [x] Yedekten geri yükleme
 - [ ] Rapor oluşturma
 - [ ] CLI komut satırı arayüzü
 - [ ] Zenity grafik arayüzü

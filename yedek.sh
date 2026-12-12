@@ -4,7 +4,7 @@
 # BLM0365 Linux Araçları ve Kabuk Programlama
 
 PROJE_ADI="PardusBackup"
-SURUM="0.2"
+SURUM="0.3"
 
 # Programın bulunduğu dizini belirle
 ANA_DIZIN=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
@@ -83,6 +83,91 @@ yedek_al() {
     fi
 }
 
+
+# Oluşturulan yedekleri listele
+yedekleri_listele() {
+    local hedef="$ANA_DIZIN/$YEDEK_DIZINI"
+    local arsiv
+    local -a arsivler=()
+
+    for arsiv in "$hedef"/yedek_*.tar.gz; do
+        if [[ -f "$arsiv" && ! -L "$arsiv" ]]; then
+            arsivler+=("$arsiv")
+        fi
+    done
+
+    if [ "${#arsivler[@]}" -eq 0 ]; then
+        echo "Henüz yedek dosyası bulunmuyor."
+        return 0
+    fi
+
+    echo "Mevcut yedekler:"
+    printf '%s\n' "${arsivler[@]}"
+    echo "Toplam yedek: ${#arsivler[@]}"
+}
+
+# Arşiv dosyasını kontrol et
+arsiv_kontrol() {
+    local arsiv="$1"
+
+    if [[ ! -f "$arsiv" || ! -r "$arsiv" ]]; then
+        echo "Hata: Yedek dosyası okunamadı: $arsiv" >&2
+        return 1
+    fi
+}
+
+# Yedek dosyasının içeriğini göster
+icerik_goster() {
+    local arsiv="$1"
+
+    arsiv_kontrol "$arsiv" || return 1
+
+    echo "Yedek içeriği:"
+
+    if ! tar -tzf "$arsiv"; then
+        echo "Hata: Arşiv içeriği okunamadı." >&2
+        return 1
+    fi
+}
+
+# Yedekten dosyaları geri yükle
+geri_yukle() {
+    local arsiv="$1"
+    local hedef="$2"
+
+    arsiv_kontrol "$arsiv" || return 1
+
+    arsiv=$(realpath -e -- "$arsiv") || return 1
+
+    # Arşivin okunabildiğini doğrula
+    if ! tar -tzf "$arsiv" > /dev/null; then
+        echo "Hata: Arşiv geçersiz veya bozuk." >&2
+        return 1
+    fi
+
+    # Mevcut dosyaların üzerine yazmayı önle
+    if [[ -e "$hedef" || -L "$hedef" ]]; then
+        echo "Hata: Hedef klasör zaten mevcut." >&2
+        return 1
+    fi
+
+    mkdir -- "$hedef" || return 1
+
+    echo "Geri yükleme başladı..."
+
+    if tar --no-same-owner --no-same-permissions \
+        --keep-old-files -xzf "$arsiv" -C "$hedef"; then
+
+        echo "Geri yükleme başarıyla tamamlandı."
+        echo "Hedef klasör: $hedef"
+    else
+        echo "Hata: Geri yükleme başarısız." >&2
+        echo "Hedefte kısmi dosyalar kalmış olabilir." >&2
+        return 1
+    fi
+}
+
+
 # Komut satırı seçenekleri
 case "${1:-}" in
     --yedek-al)
@@ -102,12 +187,38 @@ case "${1:-}" in
         exit "$sonuc"
         ;;
 
+
+    --listele)
+        yedekleri_listele
+        ;;
+
+    --icerik)
+        if [ "$#" -ne 2 ]; then
+            echo "Kullanım: ./yedek.sh --icerik ARSIV" >&2
+            exit 1
+        fi
+
+        icerik_goster "$2"
+        ;;
+
+    --geri-yukle)
+        if [ "$#" -ne 3 ]; then
+            echo "Kullanım: ./yedek.sh --geri-yukle ARSIV HEDEF" >&2
+            exit 1
+        fi
+
+        geri_yukle "$2" "$3"
+        ;;
+
     --help|"")
         baslik_goster
         echo ""
         echo "Kullanım:"
         echo "  ./yedek.sh --yedek-al KLASOR"
         echo "  ./yedek.sh --help"
+        echo "  ./yedek.sh --listele"
+        echo "  ./yedek.sh --icerik ARSIV"
+        echo "  ./yedek.sh --geri-yukle ARSIV HEDEF"
         ;;
 
     *)
