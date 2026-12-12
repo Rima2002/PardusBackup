@@ -4,7 +4,7 @@
 # BLM0365 Linux Araçları ve Kabuk Programlama
 
 PROJE_ADI="PardusBackup"
-SURUM="0.3"
+SURUM="0.4"
 
 # Programın bulunduğu dizini belirle
 ANA_DIZIN=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 1
@@ -33,6 +33,8 @@ yedek_al() {
     local tarih
     local arsiv
     local gecici
+
+    saklama_ayari_kontrol || return 1
 
     # Kaynak klasörü kontrol et
     if [ ! -d "$kaynak" ]; then
@@ -75,6 +77,11 @@ yedek_al() {
 
         echo "Yedek başarıyla oluşturuldu."
         echo "Yedek dosyası: $arsiv"
+
+        if ! eski_yedekleri_temizle "$hedef"; then
+            echo "Yedek alindi ancak temizlik basarisiz." >&2
+            return 1
+        fi
 
     else
         rm -f -- "$gecici"
@@ -167,6 +174,73 @@ geri_yukle() {
     fi
 }
 
+# Saklanacak yedek sayısını kontrol et
+saklama_ayari_kontrol() {
+    if [[ ! "${YEDEK_SAYISI:-}" =~ ^[1-9][0-9]{0,5}$ ]]; then
+        echo "Hata: YEDEK_SAYISI pozitif bir tam sayi olmali." >&2
+        return 1
+    fi
+}
+
+# Eski yedekleri otomatik temizle
+eski_yedekleri_temizle() {
+    local hedef="$1"
+    local liste
+    local fazla
+    local i
+    local dosya
+    local -a arsivler=()
+
+    saklama_ayari_kontrol || return 1
+
+    liste=$(mktemp) || return 1
+
+    # Tarihli yedekleri bul, filtrele ve sırala
+    if ! (
+        set -o pipefail
+        find "$hedef" -maxdepth 1 -type f -printf '%f\0' |
+        {
+            grep -zE '^yedek_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}_[0-9]{9}\.tar\.gz$' ||
+                [[ $? -eq 1 ]]
+        } |
+        LC_ALL=C sort -z
+    ) > "$liste"; then
+        rm -f -- "$liste"
+        echo "Hata: Yedekler listelenemedi." >&2
+        return 1
+    fi
+
+    # Dosya isimlerini diziye aktar
+    if ! mapfile -d '' -t arsivler < "$liste"; then
+        rm -f -- "$liste"
+        return 1
+    fi
+
+    rm -f -- "$liste"
+
+    # Silinmesi gereken yedek sayısını hesapla
+    fazla=$((${#arsivler[@]} - YEDEK_SAYISI))
+
+    if [ "$fazla" -le 0 ]; then
+        echo "Eski yedek temizligi gerekmiyor."
+        return 0
+    fi
+
+    # En eski yedekleri sırayla sil
+    for ((i=0; i<fazla; i++)); do
+        dosya="$hedef/${arsivler[i]}"
+
+        if [[ -f "$dosya" && ! -L "$dosya" ]] &&
+            rm -- "$dosya"; then
+            echo "Eski yedek silindi: ${arsivler[i]}"
+        else
+            echo "Hata: Eski yedek silinemedi: $dosya" >&2
+            return 1
+        fi
+    done
+
+    echo "Otomatik temizlik tamamlandi."
+}
 
 # Komut satırı seçenekleri
 case "${1:-}" in
