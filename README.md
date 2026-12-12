@@ -14,7 +14,7 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 
 ## Planlanan Özellikler
 
-- [ ] Tarihli ve sıkıştırılmış yedek alma
+- [x] Tarihli ve sıkıştırılmış yedek alma
 - [ ] Eski yedekleri otomatik temizleme
 - [ ] Yedek içeriğini listeleme
 - [ ] Yedekten geri yükleme
