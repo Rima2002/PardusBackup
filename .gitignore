@@ -1,0 +1,18 @@
+
+# Oluşturulan yedekler
+yedekler/
+*.tar.gz
+
+# İşlem ve hata kayıtları
+loglar/
+*.log
+
+# Oluşturulan raporlar
+raporlar/
+
+# Geçici test dosyaları
+test_verileri/
+geri_yuklenen/
+
+# Kişisel editör ayarları
+.vscode/
