@@ -109,7 +109,60 @@ fi
 
 basari "Mevcut hedef korundu"
 
+# Test 9: Dolu yedek klasorunun raporlanmasi
+./yedek.sh --rapor || hata "Rapor olusturulamadi"
+
+rapor_dosyalari=(raporlar/rapor_*.txt)
+rapor="${rapor_dosyalari[0]}"
+
+[[ -f "$rapor" ]] || hata "Rapor dosyasi bulunamadi"
+
+beklenen_boyut=0
+
+for dosya in yedekler/yedek_*.tar.gz; do
+    boyut=$(stat -c %s -- "$dosya") || hata "Boyut okunamadi"
+    beklenen_boyut=$((beklenen_boyut + boyut))
+
+    grep -Fxq -- "${dosya##*/} : $boyut bayt" "$rapor" ||
+        hata "Yedek bilgisi raporda bulunamadi"
+done
+
+grep -Fxq "Toplam yedek sayısı: 3" "$rapor" ||
+    hata "Rapordaki yedek sayisi hatali"
+
+grep -Fxq "Toplam yedek boyutu: $beklenen_boyut bayt" "$rapor" ||
+    hata "Rapordaki toplam boyut hatali"
+
+grep -Eq '^Kalan disk alanı: [^[:space:]]+$' "$rapor" ||
+    hata "Disk alani bilgisi bulunamadi"
+
+basari "Dolu yedek klasoru raporu"
+
+
+# Test 10: Bos yedek klasorunun raporlanmasi
+mkdir -p bos_rapor_testi
+cp yedek.sh config.conf bos_rapor_testi/
+
+bash bos_rapor_testi/yedek.sh --rapor ||
+    hata "Bos klasor raporu olusturulamadi"
+
+bos_raporlar=(bos_rapor_testi/raporlar/rapor_*.txt)
+bos_rapor="${bos_raporlar[0]}"
+
+[[ -f "$bos_rapor" ]] || hata "Bos rapor dosyasi bulunamadi"
+
+grep -Fxq "Henüz yedek bulunmuyor." "$bos_rapor" ||
+    hata "Bos klasor mesaji bulunamadi"
+
+grep -Fxq "Toplam yedek sayısı: 0" "$bos_rapor" ||
+    hata "Bos klasor yedek sayisi hatali"
+
+grep -Fxq "Toplam yedek boyutu: 0 bayt" "$bos_rapor" ||
+    hata "Bos klasor toplam boyutu hatali"
+
+basari "Bos yedek klasoru raporu"
+
 echo "================================"
-echo "Basarili test: $basarili / 8"
+echo "Basarili test: $basarili / 10"
 echo "Tum testler basarili."
 echo "================================"

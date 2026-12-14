@@ -90,6 +90,79 @@ yedek_al() {
     fi
 }
 
+# Yedekleme raporu oluşturur.
+rapor_olustur() {
+    local yedek_yolu="$ANA_DIZIN/$YEDEK_DIZINI"
+    local rapor_yolu="$ANA_DIZIN/$RAPOR_DIZINI"
+    local dosya boyut bos_alan tarih zaman_damgasi
+    local rapor_dosyasi gecici
+    local toplam_boyut=0
+    local sayac=0
+    local -a satirlar=()
+
+    if ! mkdir -p -- "$yedek_yolu" "$rapor_yolu"; then
+        echo "Hata: Rapor veya yedek klasörü oluşturulamadı." >&2
+        return 1
+    fi
+
+    tarih=$(date '+%Y-%m-%d %H:%M:%S') || return 1
+    zaman_damgasi=$(date '+%Y-%m-%d_%H%M%S_%N') || return 1
+
+    rapor_dosyasi="$rapor_yolu/rapor_$zaman_damgasi.txt"
+
+    satirlar+=("========================================")
+    satirlar+=("     PARDUSBACKUP YEDEKLEME RAPORU")
+    satirlar+=("========================================")
+    satirlar+=("Rapor tarihi: $tarih")
+    satirlar+=("Yedek dizini: $yedek_yolu")
+    satirlar+=("----------------------------------------")
+    satirlar+=("YEDEK DOSYALARI VE BOYUTLARI")
+
+    for dosya in "$yedek_yolu"/yedek_*.tar.gz; do
+        [[ -f "$dosya" && ! -L "$dosya" ]] || continue
+
+        if ! boyut=$(stat -c %s -- "$dosya"); then
+            echo "Hata: Dosya boyutu okunamadı." >&2
+            return 1
+        fi
+
+        satirlar+=("$(basename -- "$dosya") : $boyut bayt")
+
+        toplam_boyut=$((toplam_boyut + boyut))
+        sayac=$((sayac + 1))
+    done
+
+    if [[ "$sayac" -eq 0 ]]; then
+        satirlar+=("Henüz yedek bulunmuyor.")
+    fi
+
+    if ! bos_alan=$(df -h --output=avail -- "$yedek_yolu"); then
+        echo "Hata: Disk alanı hesaplanamadı." >&2
+        return 1
+    fi
+
+    read -r bos_alan <<< "${bos_alan##*$'\n'}"
+
+    satirlar+=("----------------------------------------")
+    satirlar+=("Toplam yedek sayısı: $sayac")
+    satirlar+=("Toplam yedek boyutu: $toplam_boyut bayt")
+    satirlar+=("Kalan disk alanı: $bos_alan")
+    satirlar+=("Yedek saklama sınırı: $YEDEK_SAYISI")
+    satirlar+=("========================================")
+
+    gecici=$(mktemp -- "$rapor_yolu/.rapor.XXXXXXXX") || return 1
+
+    if ! printf '%s\n' "${satirlar[@]}" > "$gecici" ||
+       ! mv -- "$gecici" "$rapor_dosyasi"; then
+        rm -f -- "$gecici"
+        echo "Hata: Rapor kaydedilemedi." >&2
+        return 1
+    fi
+
+    cat -- "$rapor_dosyasi" || return 1
+    echo "Rapor başarıyla oluşturuldu."
+    echo "Rapor dosyası: $rapor_dosyasi"
+}
 
 # Oluşturulan yedekleri listele
 yedekleri_listele() {
@@ -261,6 +334,9 @@ case "${1:-}" in
         exit "$sonuc"
         ;;
 
+    --rapor)
+        rapor_olustur
+        ;;
 
     --listele)
         yedekleri_listele
@@ -290,6 +366,7 @@ case "${1:-}" in
         echo "Kullanım:"
         echo "  ./yedek.sh --yedek-al KLASOR"
         echo "  ./yedek.sh --help"
+        echo "  ./yedek.sh --rapor"
         echo "  ./yedek.sh --listele"
         echo "  ./yedek.sh --icerik ARSIV"
         echo "  ./yedek.sh --geri-yukle ARSIV HEDEF"

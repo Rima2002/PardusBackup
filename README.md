@@ -18,7 +18,7 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 - [x] Eski yedekleri otomatik temizleme
 - [x] Yedek içeriğini listeleme
 - [x] Yedekten geri yükleme
-- [ ] Rapor oluşturma
+- [x] Rapor oluşturma ve kalan disk alanını gösterme
 - [ ] CLI komut satırı arayüzü
 - [ ] Zenity grafik arayüzü
 - [ ] Whiptail terminal arayüzü
@@ -37,6 +37,30 @@ Hedef işletim sistemi: Pardus 25.1 XFCE.
 ## Proje Durumu
 
 Geliştirme aşamasındadır.
+
+## Yedekleme Raporu Oluşturma
+
+Rapor oluşturmak için aşağıdaki komut kullanılır:
+
+```bash
+./yedek.sh --rapor
+```
+
+Rapor içeriğinde aşağıdaki bilgiler bulunur:
+
+- Raporun oluşturulma tarihi ve saati
+- Mevcut yedek dosyaları
+- Yedek dosyalarının boyutları
+- Toplam yedek sayısı
+- Toplam yedek boyutu
+- Kalan disk alanı
+- Yedek saklama sınırı
+
+Oluşturulan raporlar tarih ve saat bilgisiyle birlikte
+`raporlar/` dizinine metin dosyası olarak kaydedilir.
+
+Yedek klasörü boş olsa bile rapor oluşturulabilir.
+
 
 ## Otomatik Testler
 
@@ -62,8 +86,10 @@ chmod +x test.sh
 | Otomatik temizleme | Başarılı |
 | Hatalı kaynak kontrolü | Başarılı |
 | Mevcut hedef klasörün korunması | Başarılı |
+| Dolu yedek klasörünün raporlanması | Başarılı |
+| Boş yedek klasörünün raporlanması | Başarılı |
 
-Ubuntu WSL ortamında 8 testin tamamı başarılı olmuştur.
+Ubuntu WSL ortamında 10 testin tamamı başarılı olmuştur.
 
 Testler geçici bir dizinde gerçekleştirilir.
 Mevcut proje yedekleri testlerden etkilenmez.
