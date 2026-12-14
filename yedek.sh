@@ -19,6 +19,80 @@ fi
 # shellcheck source=./config.conf
 source "$ANA_DIZIN/config.conf" || exit 1
 
+# Gerekli sistem komutlarinin mevcut olup olmadigini kontrol eder.
+bagimliliklari_kontrol_et() {
+    local komut
+    local eksik=0
+
+    for komut in "$@"; do
+        if ! command -v "$komut" >/dev/null 2>&1; then
+            echo "Hata: Gerekli komut bulunamadı: $komut" >&2
+            eksik=1
+        fi
+    done
+
+    return "$eksik"
+}
+
+
+# Komutlari calistirir ve sonuclarini log dosyalarina kaydeder.
+loglu_calistir() (
+    local log_yolu="$ANA_DIZIN/${LOG_DIZINI:-loglar}"
+    local islem_logu="$log_yolu/islemler.log"
+    local hata_logu="$log_yolu/hatalar.log"
+    local islem="${1:---help}"
+    local tarih durum gecici
+
+    bagimliliklari_kontrol_et mkdir mktemp date cat rm || return 1
+
+    if ! mkdir -p -- "$log_yolu"; then
+        echo "Hata: Log klasörü oluşturulamadı." >&2
+        return 1
+    fi
+
+    if ! : >> "$islem_logu" || ! : 2>> "$hata_logu"; then
+        echo "Hata: Log dosyaları açılamadı." >&2
+        return 1
+    fi
+
+    gecici=$(mktemp) || return 1
+    trap 'rm -f -- "$gecici"' EXIT
+
+    # Komutu calistir ve cikis kodunu sakla.
+    if (komutlari_calistir "$@") 2> "$gecici"; then
+        durum=0
+    else
+        durum=$?
+    fi
+
+    tarih=$(date '+%Y-%m-%d %H:%M:%S') || return 1
+
+    # Hata mesajlarini terminalde de goster.
+    cat -- "$gecici" >&2 || return 1
+
+    # Islem sonucunu log dosyasina ekle.
+    if ! printf '[%s] İşlem: %s | Çıkış kodu: %s\n' \
+        "$tarih" "$islem" "$durum" >> "$islem_logu"; then
+        echo "Hata: İşlem kaydı yazılamadı." >&2
+        return 1
+    fi
+
+    # Basarisiz islemleri ve hata mesajlarini kaydet.
+    if [[ "$durum" -ne 0 || -s "$gecici" ]]; then
+        if ! {
+            printf '[%s] İşlem: %s | Çıkış kodu: %s\n' \
+                "$tarih" "$islem" "$durum"
+            cat -- "$gecici"
+            printf '\n'
+        } 2>> "$hata_logu" >&2; then
+            echo "Hata: Hata kaydı yazılamadı." >&2
+            return 1
+        fi
+    fi
+
+    return "$durum"
+)
+
 baslik_goster() {
     echo "================================"
     echo "       $PROJE_ADI v$SURUM"
@@ -316,64 +390,71 @@ eski_yedekleri_temizle() {
 }
 
 # Komut satırı seçenekleri
-case "${1:-}" in
-    --yedek-al)
-        shift
+komutlari_calistir() {
+    bagimliliklari_kontrol_et tar gzip realpath basename \
+        stat df find grep sort mv || return 1
 
-        if [ "$#" -eq 0 ]; then
-            echo "Kullanım: ./yedek.sh --yedek-al KLASOR" >&2
+    case "${1:-}" in
+        --yedek-al)
+            shift
+
+            if [ "$#" -eq 0 ]; then
+                echo "Kullanım: ./yedek.sh --yedek-al KLASOR" >&2
+                exit 1
+            fi
+
+            sonuc=0
+
+            for klasor in "$@"; do
+                yedek_al "$klasor" || sonuc=1
+            done
+
+            exit "$sonuc"
+            ;;
+
+        --rapor)
+            rapor_olustur
+            ;;
+
+        --listele)
+            yedekleri_listele
+            ;;
+
+        --icerik)
+            if [ "$#" -ne 2 ]; then
+                echo "Kullanım: ./yedek.sh --icerik ARSIV" >&2
+                exit 1
+            fi
+
+            icerik_goster "$2"
+            ;;
+
+        --geri-yukle)
+            if [ "$#" -ne 3 ]; then
+                echo "Kullanım: ./yedek.sh --geri-yukle ARSIV HEDEF" >&2
+                exit 1
+            fi
+
+            geri_yukle "$2" "$3"
+            ;;
+
+        --help|"")
+            baslik_goster
+            echo ""
+            echo "Kullanım:"
+            echo "  ./yedek.sh --yedek-al KLASOR"
+            echo "  ./yedek.sh --help"
+            echo "  ./yedek.sh --rapor"
+            echo "  ./yedek.sh --listele"
+            echo "  ./yedek.sh --icerik ARSIV"
+            echo "  ./yedek.sh --geri-yukle ARSIV HEDEF"
+            ;;
+
+        *)
+            echo "Hata: Geçersiz komut." >&2
             exit 1
-        fi
+            ;;
+    esac
+}
 
-        sonuc=0
-
-        for klasor in "$@"; do
-            yedek_al "$klasor" || sonuc=1
-        done
-
-        exit "$sonuc"
-        ;;
-
-    --rapor)
-        rapor_olustur
-        ;;
-
-    --listele)
-        yedekleri_listele
-        ;;
-
-    --icerik)
-        if [ "$#" -ne 2 ]; then
-            echo "Kullanım: ./yedek.sh --icerik ARSIV" >&2
-            exit 1
-        fi
-
-        icerik_goster "$2"
-        ;;
-
-    --geri-yukle)
-        if [ "$#" -ne 3 ]; then
-            echo "Kullanım: ./yedek.sh --geri-yukle ARSIV HEDEF" >&2
-            exit 1
-        fi
-
-        geri_yukle "$2" "$3"
-        ;;
-
-    --help|"")
-        baslik_goster
-        echo ""
-        echo "Kullanım:"
-        echo "  ./yedek.sh --yedek-al KLASOR"
-        echo "  ./yedek.sh --help"
-        echo "  ./yedek.sh --rapor"
-        echo "  ./yedek.sh --listele"
-        echo "  ./yedek.sh --icerik ARSIV"
-        echo "  ./yedek.sh --geri-yukle ARSIV HEDEF"
-        ;;
-
-    *)
-        echo "Hata: Geçersiz komut." >&2
-        exit 1
-        ;;
-esac
+loglu_calistir "$@"

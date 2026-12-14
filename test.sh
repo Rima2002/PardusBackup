@@ -162,7 +162,71 @@ grep -Fxq "Toplam yedek boyutu: 0 bayt" "$bos_rapor" ||
 
 basari "Bos yedek klasoru raporu"
 
+# Test 11: Basarili islem logu
+./yedek.sh --rapor || hata "Rapor islemi basarisiz"
+
+[[ -f loglar/islemler.log ]] ||
+    hata "Islem logu bulunamadi"
+
+tail -n 1 loglar/islemler.log |
+    grep -Eq '^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\] İşlem: --rapor \| Çıkış kodu: 0$' ||
+    hata "Basarili islem kaydi hatali"
+
+basari "Basarili islem logu"
+
+
+# Test 12: Hatali islem logu
+if ./yedek.sh --yedek-al olmayan_log_testi_klasoru; then
+    hata "Hatali islem basarili kabul edildi"
+else
+    [[ "$?" -eq 1 ]] || hata "Cikis kodu hatali"
+fi
+
+[[ -f loglar/hatalar.log ]] ||
+    hata "Hata logu bulunamadi"
+
+grep -Fq "İşlem: --yedek-al | Çıkış kodu: 1" \
+    loglar/hatalar.log ||
+    hata "Hatali islem kaydi bulunamadi"
+
+grep -Fq "Hata: Klasör bulunamadı: olmayan_log_testi_klasoru" \
+    loglar/hatalar.log ||
+    hata "Hata mesaji log dosyasinda bulunamadi"
+
+basari "Hatali islem logu"
+
+
+# Test 13: Eksik bagimlilik kontrolu
+mkdir -p eksik_komut_testi
+
+for komut in dirname mkdir mktemp date cat rm gzip \
+    realpath basename stat df find grep sort mv; do
+
+    komut_yolu=$(command -v "$komut") ||
+        hata "Test bagimliligi bulunamadi: $komut"
+
+    ln -s -- "$komut_yolu" "eksik_komut_testi/$komut"
+done
+
+if PATH="$PWD/eksik_komut_testi" /bin/bash ./yedek.sh --rapor \
+    > eksik_komut_sonucu.txt 2>&1; then
+
+    hata "Eksik bagimlilik algilanamadi"
+else
+    [[ "$?" -eq 1 ]] || hata "Bagimlilik cikis kodu hatali"
+fi
+
+grep -Fq "Hata: Gerekli komut bulunamadı: tar" \
+    eksik_komut_sonucu.txt ||
+    hata "Eksik bagimlilik mesaji bulunamadi"
+
+grep -Fq "Hata: Gerekli komut bulunamadı: tar" \
+    loglar/hatalar.log ||
+    hata "Eksik bagimlilik loglanmadi"
+
+basari "Eksik bagimlilik kontrolu"
+
 echo "================================"
-echo "Basarili test: $basarili / 10"
+echo "Basarili test: $basarili / 13"
 echo "Tum testler basarili."
 echo "================================"

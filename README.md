@@ -23,7 +23,7 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 - [ ] Zenity grafik arayüzü
 - [ ] Whiptail terminal arayüzü
 - [ ] Cron ile zamanlama
-- [ ] Log ve hata kontrolü
+- [x] Log ve hata kontrolü
 
 ## Geliştirme Ortamı
 
@@ -61,6 +61,39 @@ Oluşturulan raporlar tarih ve saat bilgisiyle birlikte
 
 Yedek klasörü boş olsa bile rapor oluşturulabilir.
 
+## Log Kayıtları ve Hata Kontrolü
+
+Program, gerçekleştirilen işlemleri tarih, saat,
+işlem adı ve çıkış kodu bilgileriyle kaydeder.
+
+Log dosyaları `loglar/` dizininde otomatik olarak oluşturulur.
+
+- `islemler.log`: Başarılı ve başarısız işlem kayıtları.
+- `hatalar.log`: Hatalı işlemler ve hata mesajları.
+
+İşlem kayıtları `>>`, hata kayıtları ise `2>>`
+yönlendirme operatörleri kullanılarak dosyalara eklenir.
+
+İşlem kayıtlarını görüntülemek için:
+
+```bash
+cat loglar/islemler.log
+```
+
+Hata kayıtlarını görüntülemek için:
+
+```bash
+cat loglar/hatalar.log
+```
+
+### Bağımlılık Kontrolü
+
+Program, gerekli temel sistem komutlarının mevcut olup
+olmadığını `command -v` ile kontrol eder.
+
+Eksik bağımlılık tespit edildiğinde kullanıcıya hata
+mesajı gösterilir ve işlem başarısız çıkış koduyla sonlandırılır.
+
 
 ## Otomatik Testler
 
@@ -88,8 +121,12 @@ chmod +x test.sh
 | Mevcut hedef klasörün korunması | Başarılı |
 | Dolu yedek klasörünün raporlanması | Başarılı |
 | Boş yedek klasörünün raporlanması | Başarılı |
+| Başarılı işlem logu | Başarılı |
+| Hatalı işlem logu | Başarılı |
+| Eksik bağımlılık kontrolü | Başarılı |
 
-Ubuntu WSL ortamında 10 testin tamamı başarılı olmuştur.
+
+Ubuntu WSL ortamında 13 testin tamamı başarılı olmuştur.
 
 Testler geçici bir dizinde gerçekleştirilir.
 Mevcut proje yedekleri testlerden etkilenmez.
