@@ -22,7 +22,7 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 - [ ] CLI komut satırı arayüzü
 - [ ] Zenity grafik arayüzü
 - [ ] Whiptail terminal arayüzü
-- [ ] Cron ile zamanlama
+- [x] Cron ile otomatik rapor zamanlama
 - [x] Log ve hata kontrolü
 
 ## Geliştirme Ortamı
@@ -94,6 +94,60 @@ olmadığını `command -v` ile kontrol eder.
 Eksik bağımlılık tespit edildiğinde kullanıcıya hata
 mesajı gösterilir ve işlem başarısız çıkış koduyla sonlandırılır.
 
+## Cron ile Otomatik Zamanlama
+
+PardusBackup, Cron kullanarak belirlenen saat ve dakikada
+otomatik yedekleme raporu oluşturabilir.
+
+### Cron Görevi Ekleme
+
+Her gün saat 09.00'da rapor oluşturmak için:
+
+```bash
+./yedek.sh --cron-ekle 0 9
+```
+
+İlk parametre dakikayı (0-59), ikinci parametre
+saati (0-23) belirtir.
+
+### Cron Görevlerini Listeleme
+
+```bash
+./yedek.sh --cron-listele
+```
+
+### Cron Görevini Kaldırma
+
+```bash
+./yedek.sh --cron-kaldir
+```
+
+### Zamanlama Özellikleri
+
+- Saat ve dakika değerleri kontrol edilir.
+- Tekrar eden PardusBackup görevleri önlenir.
+- Mevcut görev yeniden eklenirse güncellenir.
+- Kullanıcının diğer Cron görevleri korunur.
+- Otomatik oluşturulan raporlar raporlar/ dizinine kaydedilir.
+- İşlem sonuçları log dosyalarına yazılır.
+
+Cron görevleri, PardusBackup:rapor işaretiyle diğer
+görevlerden ayrılır.
+
+Cron servisinin çalışıyor olması gerekmektedir.
+WSL ortamı kapalıyken otomatik görevlerin çalışması
+garanti edilmez.
+
+### Gerçek Cron Testi
+
+15 Aralık 2026 tarihinde Ubuntu WSL ortamında yapılan
+testte saat 11.49 için zamanlanan rapor, 11:49:01'de
+başarıyla oluşturulmuştur.
+
+İşlem logunda çıkış kodu 0 olarak kaydedilmiş ve test
+görevi kaldırıldıktan sonra mevcut Cron tablosunun
+değişmediği diff komutuyla doğrulanmıştır.
+
 
 ## Otomatik Testler
 
@@ -124,9 +178,13 @@ chmod +x test.sh
 | Başarılı işlem logu | Başarılı |
 | Hatalı işlem logu | Başarılı |
 | Eksik bağımlılık kontrolü | Başarılı |
+| Cron görevi ekleme ve listeleme | Başarılı |
+| Cron görevi güncelleme | Başarılı |
+| Geçersiz Cron parametreleri | Başarılı |
+| Cron kaldırma ve mevcut görevleri koruma | Başarılı |
 
 
-Ubuntu WSL ortamında 13 testin tamamı başarılı olmuştur.
+Ubuntu WSL ortamında 17 testin tamamı başarılı olmuştur.
 
 Testler geçici bir dizinde gerçekleştirilir.
 Mevcut proje yedekleri testlerden etkilenmez.

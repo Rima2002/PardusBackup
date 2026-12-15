@@ -226,7 +226,114 @@ grep -Fq "Hata: Gerekli komut bulunamadı: tar" \
 
 basari "Eksik bagimlilik kontrolu"
 
+# Cron testleri icin gecici ve izole ortam
+cron_test_bin="$PWD/cron_test_bin"
+cron_test_tablosu="$PWD/cron_test_tablosu.txt"
+
+mkdir -p "$cron_test_bin"
+
+cat > "$cron_test_tablosu" <<'EOF'
+# Mevcut laboratuvar gorevleri
+YEDEK_DIZINI=/home/test/lab/yedekler
+* * * * * echo "Lab testi"
+0 18 * * * echo "Gunluk gorev"
+EOF
+
+cp "$cron_test_tablosu" cron_test_orijinal.txt
+
+# Gercek crontab yerine test dosyasini kullanan komut
+cat > "$cron_test_bin/crontab" <<'EOF'
+#!/bin/bash
+set -e
+: "${CRON_TEST_TABLO:?Test tablosu belirtilmedi}"
+
+if [[ "$#" -ne 1 ]]; then
+    exit 1
+fi
+
+if [[ "$1" == "-l" ]]; then
+    cat "$CRON_TEST_TABLO"
+else
+    cp -- "$1" "$CRON_TEST_TABLO"
+fi
+EOF
+
+chmod +x "$cron_test_bin/crontab"
+
+cron_test_calistir() {
+    PATH="$cron_test_bin:$PATH" \
+        CRON_TEST_TABLO="$cron_test_tablosu" \
+        ./yedek.sh "$@"
+}
+
+# Taklit crontab komutunun kullanildigini dogrula
+[[ "$(PATH="$cron_test_bin:$PATH" command -v crontab)" == \
+    "$cron_test_bin/crontab" ]] ||
+    hata "Izole Cron ortami hazirlanamadi"
+
+
+# Test 14: Cron ekleme ve listeleme
+cron_test_calistir --cron-ekle 0 9 ||
+    hata "Cron gorevi eklenemedi"
+
+cron_test_calistir --cron-listele > cron_liste.txt ||
+    hata "Cron gorevi listelenemedi"
+
+grep -Eq '^0 9 \* \* \* .* # PardusBackup:rapor$' \
+    cron_liste.txt ||
+    hata "Cron gorevi listede bulunamadi"
+
+awk '!/ # PardusBackup:rapor$/' "$cron_test_tablosu" \
+    > cron_korunan.txt
+
+cmp -s cron_test_orijinal.txt cron_korunan.txt ||
+    hata "Mevcut Cron gorevleri degisti"
+
+basari "Cron ekleme ve listeleme"
+
+
+# Test 15: Cron gorevini guncelleme
+cron_test_calistir --cron-ekle 30 10 ||
+    hata "Cron gorevi guncellenemedi"
+
+[[ "$(grep -c ' # PardusBackup:rapor$' \
+    "$cron_test_tablosu")" -eq 1 ]] ||
+    hata "Tekrar eden Cron gorevi olusturuldu"
+
+grep -Eq '^30 10 \* \* \* .* # PardusBackup:rapor$' \
+    "$cron_test_tablosu" ||
+    hata "Cron saati guncellenemedi"
+
+basari "Cron gorevi guncelleme"
+
+
+# Test 16: Gecersiz saat ve dakika
+cp "$cron_test_tablosu" cron_gecerli.txt
+
+if cron_test_calistir --cron-ekle 60 9; then
+    hata "Gecersiz dakika kabul edildi"
+fi
+
+if cron_test_calistir --cron-ekle 0 24; then
+    hata "Gecersiz saat kabul edildi"
+fi
+
+cmp -s cron_gecerli.txt "$cron_test_tablosu" ||
+    hata "Gecersiz giris Cron tablosunu degistirdi"
+
+basari "Gecersiz Cron parametreleri"
+
+
+# Test 17: Cron kaldirma ve eski gorevleri koruma
+cron_test_calistir --cron-kaldir ||
+    hata "Cron gorevi kaldirilamadi"
+
+cmp -s cron_test_orijinal.txt "$cron_test_tablosu" ||
+    hata "Mevcut Cron gorevleri korunamadi"
+
+basari "Cron kaldirma ve gorevleri koruma"
+
 echo "================================"
-echo "Basarili test: $basarili / 13"
+echo "Basarili test: $basarili / 17"
 echo "Tum testler basarili."
 echo "================================"

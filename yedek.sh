@@ -390,6 +390,110 @@ eski_yedekleri_temizle() {
 }
 
 # Komut satırı seçenekleri
+
+# PardusBackup zamanlanmis rapor gorevini yonetir.
+cron_yonet() (
+    local islem="${1:-}"
+    local dakika="${2:-}"
+    local saat="${3:-}"
+    local betik="$ANA_DIZIN/yedek.sh"
+    local gecici durum
+
+    bagimliliklari_kontrol_et crontab awk || return 1
+
+    if [[ "$islem" == "ekle" ]]; then
+        if [[ "$#" -ne 3 ||
+              ! "$dakika" =~ ^[0-9]{1,2}$ ||
+              ! "$saat" =~ ^[0-9]{1,2}$ ]]; then
+            echo "Hata: Dakika ve saat girilmelidir." >&2
+            return 1
+        fi
+
+        if (( 10#$dakika > 59 || 10#$saat > 23 )); then
+            echo "Hata: Geçersiz saat veya dakika." >&2
+            return 1
+        fi
+
+        if [[ ! "$betik" =~ ^/[a-zA-Z0-9_./-]+$ ]]; then
+            echo "Hata: Cron için desteklenmeyen dosya yolu." >&2
+            return 1
+        fi
+    elif [[ "$#" -ne 1 ]]; then
+        echo "Hata: Fazladan parametre girildi." >&2
+        return 1
+    fi
+
+    gecici=$(mktemp -d) || return 1
+    trap 'rm -rf -- "$gecici"' EXIT
+
+    # Mevcut Cron tablosunu oku.
+    if LC_ALL=C crontab -l > "$gecici/mevcut" \
+        2> "$gecici/hata"; then
+        :
+    else
+        durum=$?
+        if [[ "$durum" -eq 1 &&
+              $(cat "$gecici/hata") == "no crontab for "* ]]; then
+            : > "$gecici/mevcut"
+        else
+            cat "$gecici/hata" >&2
+            return 1
+        fi
+    fi
+
+    # Projeye ait gorevleri ayir.
+    awk '/ # PardusBackup:rapor$/' \
+        "$gecici/mevcut" > "$gecici/proje" || return 1
+
+    # Diger gorevleri koru.
+    awk '!/ # PardusBackup:rapor$/' \
+        "$gecici/mevcut" > "$gecici/yeni" || return 1
+
+    case "$islem" in
+        ekle)
+            printf "%d %d * * * PATH=/usr/bin:/bin /bin/bash '%s' --rapor >/dev/null # PardusBackup:rapor\n" \
+                "$((10#$dakika))" "$((10#$saat))" "$betik" \
+                >> "$gecici/yeni" || return 1
+
+            if crontab "$gecici/yeni"; then
+                printf 'Cron görevi eklendi: Her gün %02d:%02d\n' \
+                    "$((10#$saat))" "$((10#$dakika))"
+            else
+                echo "Hata: Cron görevi eklenemedi." >&2
+                return 1
+            fi
+            ;;
+
+        listele)
+            if [[ -s "$gecici/proje" ]]; then
+                echo "PardusBackup Cron görevleri:"
+                cat "$gecici/proje"
+            else
+                echo "Zamanlanmış PardusBackup görevi bulunmuyor."
+            fi
+            ;;
+
+        kaldir)
+            if [[ ! -s "$gecici/proje" ]]; then
+                echo "Kaldırılacak PardusBackup görevi bulunmuyor."
+                return 0
+            fi
+
+            if crontab "$gecici/yeni"; then
+                echo "PardusBackup Cron görevi kaldırıldı."
+            else
+                echo "Hata: Cron görevi kaldırılamadı." >&2
+                return 1
+            fi
+            ;;
+
+        *)
+            echo "Hata: Geçersiz Cron işlemi." >&2
+            return 1
+            ;;
+    esac
+)
+
 komutlari_calistir() {
     bagimliliklari_kontrol_et tar gzip realpath basename \
         stat df find grep sort mv || return 1
@@ -410,6 +514,18 @@ komutlari_calistir() {
             done
 
             exit "$sonuc"
+            ;;
+
+        --cron-ekle)
+            cron_yonet ekle "${@:2}"
+            ;;
+
+        --cron-listele)
+            cron_yonet listele "${@:2}"
+            ;;
+
+        --cron-kaldir)
+            cron_yonet kaldir "${@:2}"
             ;;
 
         --rapor)
@@ -445,6 +561,9 @@ komutlari_calistir() {
             echo "  ./yedek.sh --yedek-al KLASOR"
             echo "  ./yedek.sh --help"
             echo "  ./yedek.sh --rapor"
+            echo "  ./yedek.sh --cron-ekle DAKIKA SAAT"
+            echo "  ./yedek.sh --cron-listele"
+            echo "  ./yedek.sh --cron-kaldir"
             echo "  ./yedek.sh --listele"
             echo "  ./yedek.sh --icerik ARSIV"
             echo "  ./yedek.sh --geri-yukle ARSIV HEDEF"
