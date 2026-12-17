@@ -494,26 +494,123 @@ cron_yonet() (
     esac
 )
 
+# Kullanıcının isteğiyle eski yedekleri temizler.
+temizle_cli() {
+    local hedef
+
+    saklama_ayari_kontrol || return 1
+
+    if [[ -z "${YEDEK_DIZINI:-}" ]]; then
+        echo "Hata: Yedek dizini tanımlanmamış." >&2
+        return 1
+    fi
+
+    hedef=$(realpath -m -- "$ANA_DIZIN/$YEDEK_DIZINI") ||
+        return 1
+
+    if [[ "$hedef" != "$ANA_DIZIN/"* ]]; then
+        echo "Hata: Güvensiz yedek dizini." >&2
+        return 1
+    fi
+
+    if [[ ! -e "$hedef" ]]; then
+        echo "Temizlenecek yedek bulunmuyor."
+        return 0
+    fi
+
+    if [[ ! -d "$hedef" || ! -r "$hedef" ||
+          ! -w "$hedef" || ! -x "$hedef" ]]; then
+        echo "Hata: Yedek dizinine erişilemiyor." >&2
+        return 1
+    fi
+
+    eski_yedekleri_temizle "$hedef"
+}
+
+# Komut satırı kullanım bilgilerini gösterir.
+yardim_goster() {
+    baslik_goster
+
+    cat <<'EOF'
+
+KULLANIM:
+  ./yedek.sh [--cli] KOMUT [PARAMETRELER]
+
+YEDEKLEME İŞLEMLERİ:
+  --yedek-al KLASOR...       Tarihli yedek oluştur
+  --listele                  Mevcut yedekleri listele
+  --icerik ARSIV             Arşiv içeriğini göster
+  --geri-yukle ARSIV HEDEF   Dosyaları geri yükle
+  --temizle                  Eski yedekleri temizle
+
+RAPORLAMA:
+  --rapor                    Yedekleme raporu oluştur
+
+OTOMATİK ZAMANLAMA:
+  --cron-ekle DAKIKA SAAT    Günlük rapor görevi ekle
+  --cron-listele             Zamanlanmış görevi göster
+  --cron-kaldir              Zamanlanmış görevi kaldır
+
+YARDIM:
+  --help, -h                 Kullanım bilgilerini göster
+
+EOF
+}
+
+
 komutlari_calistir() {
+    local klasor
+    local sonuc=0
+
     bagimliliklari_kontrol_et tar gzip realpath basename \
         stat df find grep sort mv || return 1
 
     case "${1:-}" in
+
         --yedek-al)
             shift
 
-            if [ "$#" -eq 0 ]; then
-                echo "Kullanım: ./yedek.sh --yedek-al KLASOR" >&2
-                exit 1
+            if [[ "$#" -eq 0 ]]; then
+                echo "Kullanım: ./yedek.sh --yedek-al KLASOR..." >&2
+                return 1
             fi
-
-            sonuc=0
 
             for klasor in "$@"; do
                 yedek_al "$klasor" || sonuc=1
             done
 
-            exit "$sonuc"
+            return "$sonuc"
+            ;;
+
+        --listele|--rapor|--temizle)
+            if [[ "$#" -ne 1 ]]; then
+                echo "Hata: Fazladan parametre girildi." >&2
+                return 1
+            fi
+
+            case "$1" in
+                --listele) yedekleri_listele ;;
+                --rapor) rapor_olustur ;;
+                --temizle) temizle_cli ;;
+            esac
+            ;;
+
+        --icerik)
+            if [[ "$#" -ne 2 ]]; then
+                echo "Kullanım: ./yedek.sh --icerik ARSIV" >&2
+                return 1
+            fi
+
+            icerik_goster "$2"
+            ;;
+
+        --geri-yukle)
+            if [[ "$#" -ne 3 ]]; then
+                echo "Kullanım: ./yedek.sh --geri-yukle ARSIV HEDEF" >&2
+                return 1
+            fi
+
+            geri_yukle "$2" "$3"
             ;;
 
         --cron-ekle)
@@ -528,52 +625,26 @@ komutlari_calistir() {
             cron_yonet kaldir "${@:2}"
             ;;
 
-        --rapor)
-            rapor_olustur
-            ;;
-
-        --listele)
-            yedekleri_listele
-            ;;
-
-        --icerik)
-            if [ "$#" -ne 2 ]; then
-                echo "Kullanım: ./yedek.sh --icerik ARSIV" >&2
-                exit 1
+        --help|-h|"")
+            if [[ "$#" -gt 1 ]]; then
+                echo "Hata: Fazladan parametre girildi." >&2
+                return 1
             fi
 
-            icerik_goster "$2"
-            ;;
-
-        --geri-yukle)
-            if [ "$#" -ne 3 ]; then
-                echo "Kullanım: ./yedek.sh --geri-yukle ARSIV HEDEF" >&2
-                exit 1
-            fi
-
-            geri_yukle "$2" "$3"
-            ;;
-
-        --help|"")
-            baslik_goster
-            echo ""
-            echo "Kullanım:"
-            echo "  ./yedek.sh --yedek-al KLASOR"
-            echo "  ./yedek.sh --help"
-            echo "  ./yedek.sh --rapor"
-            echo "  ./yedek.sh --cron-ekle DAKIKA SAAT"
-            echo "  ./yedek.sh --cron-listele"
-            echo "  ./yedek.sh --cron-kaldir"
-            echo "  ./yedek.sh --listele"
-            echo "  ./yedek.sh --icerik ARSIV"
-            echo "  ./yedek.sh --geri-yukle ARSIV HEDEF"
+            yardim_goster
             ;;
 
         *)
-            echo "Hata: Geçersiz komut." >&2
-            exit 1
+            echo "Hata: Geçersiz komut: $1" >&2
+            echo "Yardım için: ./yedek.sh --help" >&2
+            return 1
             ;;
     esac
 }
+
+# Açık CLI kipi seçilmişse ilk parametreyi kaldır.
+if [[ "${1:-}" == "--cli" ]]; then
+    shift
+fi
 
 loglu_calistir "$@"

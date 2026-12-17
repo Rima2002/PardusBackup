@@ -333,7 +333,75 @@ cmp -s cron_test_orijinal.txt "$cron_test_tablosu" ||
 
 basari "Cron kaldirma ve gorevleri koruma"
 
+# Test 18: CLI modu ve yardim menusu
+cli_normal=$(./yedek.sh --listele)
+cli_acik=$(./yedek.sh --cli --listele)
+
+[[ "$cli_normal" == "$cli_acik" ]] ||
+    hata "CLI listeleme"
+
+./yedek.sh --cli --help > cli_yardim.txt
+
+grep -Fq -- "--temizle" cli_yardim.txt ||
+    hata "CLI yardim menusu"
+
+basari "CLI modu ve yardim menusu"
+
+# Test 19: Gecersiz CLI parametreleri
+cli_hata_bekle() {
+    if ./yedek.sh --cli "$@" > cli_hata.txt 2>&1; then
+        hata "Gecersiz CLI komutu kabul edildi"
+    else
+        [[ "$?" -eq 1 ]] ||
+            hata "Yanlis CLI cikis kodu"
+    fi
+}
+
+cli_hata_bekle --rapor fazladan
+cli_hata_bekle --geri-yukle
+cli_hata_bekle --yedek-al
+cli_hata_bekle --bilinmeyen
+
+basari "Gecersiz CLI parametreleri"
+
+# Test 20: Manuel yedek temizleme
+mkdir -p cli_temizlik_testi/yedekler
+cp yedek.sh cli_temizlik_testi/
+
+cat > cli_temizlik_testi/config.conf <<'EOF'
+YEDEK_SAYISI=2
+YEDEK_DIZINI="yedekler"
+LOG_DIZINI="loglar"
+RAPOR_DIZINI="raporlar"
+EOF
+
+printf 'Test dosyasi\n' > cli_temizlik_testi/ornek.txt
+
+for gun in 01 02 03; do
+    tar -czf "cli_temizlik_testi/yedekler/yedek_2026-01-${gun}_000000_000000001.tar.gz" \
+        -C cli_temizlik_testi ornek.txt
+done
+
+cp cli_temizlik_testi/yedekler/yedek_2026-01-01_000000_000000001.tar.gz \
+    cli_temizlik_testi/yedekler/deneme.tar.gz
+
+bash cli_temizlik_testi/yedek.sh --cli --temizle
+
+[[ ! -e cli_temizlik_testi/yedekler/yedek_2026-01-01_000000_000000001.tar.gz ]] ||
+    hata "En eski yedek silinmedi"
+
+[[ -f cli_temizlik_testi/yedekler/yedek_2026-01-02_000000_000000001.tar.gz ]] ||
+    hata "Yeni yedek silindi"
+
+[[ -f cli_temizlik_testi/yedekler/yedek_2026-01-03_000000_000000001.tar.gz ]] ||
+    hata "En yeni yedek silindi"
+
+[[ -f cli_temizlik_testi/yedekler/deneme.tar.gz ]] ||
+    hata "Ilgisiz arsiv silindi"
+
+basari "CLI manuel yedek temizleme"
+
 echo "================================"
-echo "Basarili test: $basarili / 17"
+echo "Basarili test: $basarili / 20"
 echo "Tum testler basarili."
 echo "================================"

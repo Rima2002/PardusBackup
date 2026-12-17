@@ -19,7 +19,7 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 - [x] Yedek içeriğini listeleme
 - [x] Yedekten geri yükleme
 - [x] Rapor oluşturma ve kalan disk alanını gösterme
-- [ ] CLI komut satırı arayüzü
+- [x] CLI komut satırı arayüzü
 - [ ] Zenity grafik arayüzü
 - [ ] Whiptail terminal arayüzü
 - [x] Cron ile otomatik rapor zamanlama
@@ -148,6 +148,28 @@ başarıyla oluşturulmuştur.
 görevi kaldırıldıktan sonra mevcut Cron tablosunun
 değişmediği diff komutuyla doğrulanmıştır.
 
+## Komut Satırı Arayüzü (CLI)
+
+CLI modu, grafiksel pencere açmadan terminal üzerinden
+yedekleme işlemlerinin gerçekleştirilmesini sağlar.
+
+| Komut | Açıklama |
+|---|---|
+| `./yedek.sh --help` | Yardım menüsünü gösterir. |
+| `./yedek.sh --cli --yedek-al KLASOR` | Sıkıştırılmış yedek oluşturur. |
+| `./yedek.sh --cli --listele` | Mevcut yedekleri listeler. |
+| `./yedek.sh --cli --icerik ARSIV` | Arşiv içeriğini gösterir. |
+| `./yedek.sh --cli --geri-yukle ARSIV HEDEF` | Yedeği geri yükler. |
+| `./yedek.sh --cli --temizle` | Saklama sınırını aşan eski yedekleri temizler. |
+| `./yedek.sh --cli --rapor` | Yedekleme raporu oluşturur. |
+| `./yedek.sh --cli --cron-ekle 30 9` | Her gün 09.30'da rapor oluşturulmasını planlar. |
+| `./yedek.sh --cli --cron-listele` | Zamanlanmış görevi gösterir. |
+| `./yedek.sh --cli --cron-kaldir` | Zamanlanmış rapor görevini kaldırır. |
+
+Başarılı işlemlerde 0, hatalı komut ve işlemlerde
+sıfırdan farklı çıkış kodu döndürülür.
+
+`--cli` parametresinin kullanılması isteğe bağlıdır.
 
 ## Otomatik Testler
 
@@ -182,9 +204,11 @@ chmod +x test.sh
 | Cron görevi güncelleme | Başarılı |
 | Geçersiz Cron parametreleri | Başarılı |
 | Cron kaldırma ve mevcut görevleri koruma | Başarılı |
+| CLI modu ve yardım menüsü | Başarılı |
+| Geçersiz CLI parametrelerinin kontrolü | Başarılı |
+| Manuel yedek temizleme ve ilgisiz arşivlerin korunması | Başarılı |
 
-
-Ubuntu WSL ortamında 17 testin tamamı başarılı olmuştur.
+Ubuntu WSL ortamında 20 testin tamamı başarılı olmuştur.
 
 Testler geçici bir dizinde gerçekleştirilir.
 Mevcut proje yedekleri testlerden etkilenmez.
