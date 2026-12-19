@@ -12,6 +12,7 @@ Planlanan temel özellikler tamamlanmıştır. Ubuntu WSL ve Pardus 25.1 XFCE or
 - Ders: BLM0365 Linux Araçları ve Kabuk Programlama
 - Dönem: 2026–2027 Güz
 - Proje konusu: 3.3. Yedekleme ve Geri Yükleme Aracı
+- Ad Soyad: Rima Farah Eleuch
 
 ## Proje Tanıtım Videosu
 
