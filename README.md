@@ -20,7 +20,7 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 - [x] Yedekten geri yükleme
 - [x] Rapor oluşturma ve kalan disk alanını gösterme
 - [x] CLI komut satırı arayüzü
-- [ ] Zenity grafik arayüzü
+- [x] Zenity grafik arayüzü
 - [ ] Whiptail terminal arayüzü
 - [x] Cron ile otomatik rapor zamanlama
 - [x] Log ve hata kontrolü
@@ -170,6 +170,56 @@ Başarılı işlemlerde 0, hatalı komut ve işlemlerde
 sıfırdan farklı çıkış kodu döndürülür.
 
 `--cli` parametresinin kullanılması isteğe bağlıdır.
+
+## Grafiksel Kullanıcı Arayüzü (GUI)
+
+PardusBackup, Zenity kullanarak grafiksel kullanıcı
+arayüzü sunmaktadır.
+
+Gerekli bağımlılık:
+
+```bash
+sudo apt install zenity
+```
+
+GUI modunu başlatmak için:
+
+```bash
+./yedek.sh --gui
+```
+
+Kullanıcı, ana menüden aşağıdaki işlemleri yapabilir:
+
+- Tarihli ve sıkıştırılmış yedek oluşturma
+- Mevcut yedekleri listeleme
+- Arşiv içeriğini görüntüleme
+- Yedeği geri yükleme
+- Eski yedekleri temizleme
+- Yedekleme raporu oluşturma
+- Otomatik rapor görevini ekleme, listeleme ve kaldırma
+
+GUI ve CLI aynı temel Bash fonksiyonlarını kullanır.
+İşlem sonuçları ve hata mesajları grafiksel pencerelerde
+görüntülenir.
+
+### Manuel GUI Testleri
+
+| Test | Sonuç |
+|---|---|
+| Ana menünün açılması | Başarılı |
+| Yedek oluşturma | Başarılı |
+| Yedek listeleme | Başarılı |
+| Arşiv içeriğini görüntüleme | Başarılı |
+| Geri yükleme ve dosya karşılaştırma | Başarılı |
+| Eski yedekleri temizleme | Başarılı |
+| Rapor oluşturma | Başarılı |
+| Cron görevi ekleme | Başarılı |
+| Cron görevi listeleme | Başarılı |
+| Cron görevi kaldırma ve diğer görevi koruma | Başarılı |
+
+GUI testleri Ubuntu WSL ortamında gerçekleştirilmiştir.
+Cron arayüz testlerinde gerçek görevleri korumak amacıyla
+deneme crontab tablosu kullanılmıştır.
 
 ## Otomatik Testler
 

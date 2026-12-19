@@ -534,7 +534,8 @@ yardim_goster() {
     cat <<'EOF'
 
 KULLANIM:
-  ./yedek.sh [--cli] KOMUT [PARAMETRELER]
+    ./yedek.sh [--cli] KOMUT [PARAMETRELER]
+    ./yedek.sh --gui
 
 YEDEKLEME İŞLEMLERİ:
   --yedek-al KLASOR...       Tarihli yedek oluştur
@@ -557,6 +558,141 @@ YARDIM:
 EOF
 }
 
+# Grafiksel arayüzde işlem sonucunu gösterir
+gui_islem() {
+    local cikti baslik
+
+    if cikti=$(loglu_calistir "$@" 2>&1); then
+        baslik="İşlem başarılı"
+    else
+        baslik="İşlem başarısız"
+    fi
+
+    printf '%s\n' "$cikti" |
+        zenity --text-info \
+            --title="$baslik" \
+            --width=750 \
+            --height=450 || true
+}
+
+# Yedek arşivi seçme penceresi
+gui_arsiv_sec() {
+    zenity --file-selection \
+        --title="Yedek arşivini seçiniz" \
+        --filename="$ANA_DIZIN/$YEDEK_DIZINI/" \
+        --file-filter="Yedek arşivleri | *.tar.gz"
+}
+
+# Zenity ana menüsü
+gui_baslat() {
+    local secim klasor arsiv hedef saat dakika durum
+
+    bagimliliklari_kontrol_et zenity || return 1
+
+    if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+        echo "Hata: Grafiksel ekran bulunamadı." >&2
+        return 1
+    fi
+
+    while true; do
+        if secim=$(zenity --list \
+            --title="PardusBackup - Ana Menü" \
+            --text="Yapmak istediğiniz işlemi seçiniz." \
+            --column="İşlemler" \
+            --width=550 \
+            --height=500 \
+            "1. Yedek oluştur" \
+            "2. Yedekleri listele" \
+            "3. Arşiv içeriğini göster" \
+            "4. Yedeği geri yükle" \
+            "5. Eski yedekleri temizle" \
+            "6. Rapor oluştur" \
+            "7. Otomatik rapor planla" \
+            "8. Zamanlanmış görevi göster" \
+            "9. Zamanlanmış görevi kaldır" \
+            "10. Çıkış"); then
+            :
+        else
+            durum=$?
+            [[ "$durum" -eq 1 ]] && return 0
+            return 1
+        fi
+
+        case "$secim" in
+            "1. Yedek oluştur")
+                klasor=$(zenity --file-selection \
+                    --directory \
+                    --title="Yedeklenecek klasörü seçiniz") ||
+                    continue
+
+                gui_islem --yedek-al "$klasor"
+                ;;
+
+            "2. Yedekleri listele")
+                gui_islem --listele
+                ;;
+
+            "3. Arşiv içeriğini göster")
+                arsiv=$(gui_arsiv_sec) || continue
+                gui_islem --icerik "$arsiv"
+                ;;
+
+            "4. Yedeği geri yükle")
+                arsiv=$(gui_arsiv_sec) || continue
+
+                hedef=$(zenity --entry \
+                    --title="Geri yükleme" \
+                    --text="Henüz mevcut olmayan hedef klasörün yolunu giriniz:" \
+                    --entry-text="$HOME/PardusBackup_geri_yuklenen") ||
+                    continue
+
+                gui_islem --geri-yukle "$arsiv" "$hedef"
+                ;;
+
+            "5. Eski yedekleri temizle")
+                if zenity --question \
+                    --title="Temizleme onayı" \
+                    --text="Saklama sınırını aşan eski yedekler silinecek. Devam edilsin mi?"; then
+                    gui_islem --temizle
+                fi
+                ;;
+
+            "6. Rapor oluştur")
+                gui_islem --rapor
+                ;;
+
+            "7. Otomatik rapor planla")
+                saat=$(zenity --entry \
+                    --title="Rapor zamanlama" \
+                    --text="Saat giriniz (0-23):" \
+                    --entry-text="9") || continue
+
+                dakika=$(zenity --entry \
+                    --title="Rapor zamanlama" \
+                    --text="Dakika giriniz (0-59):" \
+                    --entry-text="0") || continue
+
+                gui_islem --cron-ekle "$dakika" "$saat"
+                ;;
+
+            "8. Zamanlanmış görevi göster")
+                gui_islem --cron-listele
+                ;;
+
+            "9. Zamanlanmış görevi kaldır")
+                if zenity --question \
+                    --title="Görev kaldırma" \
+                    --text="PardusBackup rapor görevi kaldırılsın mı?"; then
+                    gui_islem --cron-kaldir
+                fi
+                ;;
+
+            "10. Çıkış")
+                return 0
+                ;;
+        esac
+    done
+}
 
 komutlari_calistir() {
     local klasor
@@ -643,8 +779,21 @@ komutlari_calistir() {
 }
 
 # Açık CLI kipi seçilmişse ilk parametreyi kaldır.
-if [[ "${1:-}" == "--cli" ]]; then
-    shift
-fi
+case "${1:-}" in
+    --gui)
+        if [[ "$#" -ne 1 ]]; then
+            echo "Kullanım: ./yedek.sh --gui" >&2
+            exit 1
+        fi
+        gui_baslat
+        ;;
 
-loglu_calistir "$@"
+    --cli)
+        shift
+        loglu_calistir "$@"
+        ;;
+
+    *)
+        loglu_calistir "$@"
+        ;;
+esac
