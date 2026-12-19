@@ -536,6 +536,7 @@ yardim_goster() {
 KULLANIM:
     ./yedek.sh [--cli] KOMUT [PARAMETRELER]
     ./yedek.sh --gui
+    ./yedek.sh --tui
 
 YEDEKLEME İŞLEMLERİ:
   --yedek-al KLASOR...       Tarihli yedek oluştur
@@ -694,6 +695,156 @@ gui_baslat() {
     done
 }
 
+# TUI işlem sonuçlarını gösterir
+tui_islem() {
+    local gecici baslik
+
+    gecici=$(mktemp -d) || return 1
+
+    if loglu_calistir "$@" > "$gecici/cikti.txt" 2>&1; then
+        baslik="İşlem başarılı"
+    else
+        baslik="İşlem başarısız"
+    fi
+
+    fold -s -w 60 "$gecici/cikti.txt" > "$gecici/gorunum.txt"
+
+    whiptail --title "$baslik" \
+        --scrolltext \
+        --textbox "$gecici/gorunum.txt" 18 68 || true
+
+    rm -f -- "$gecici/cikti.txt" "$gecici/gorunum.txt"
+    rmdir -- "$gecici"
+}
+
+# Kullanıcıdan metin alır
+tui_girdi() {
+    whiptail --title "$1" \
+        --inputbox "$2" 11 68 "${3:-}" \
+        3>&1 1>&2 2>&3
+}
+
+# Yedek arşivlerini seçim menüsünde gösterir
+tui_arsiv_sec() {
+    local arsiv secim
+    local -a secenekler=()
+
+    for arsiv in "$ANA_DIZIN/$YEDEK_DIZINI"/yedek_*.tar.gz; do
+        [[ -f "$arsiv" && ! -L "$arsiv" ]] || continue
+        secenekler+=("${arsiv##*/}" "Yedek")
+    done
+
+    if [[ "${#secenekler[@]}" -eq 0 ]]; then
+        whiptail --msgbox "Gösterilecek yedek bulunamadı." \
+            10 60 >&2 || true
+        return 1
+    fi
+
+    secim=$(whiptail \
+        --title "Arşiv seçimi" \
+        --menu "Bir yedek seçiniz:" \
+        18 68 10 "${secenekler[@]}" \
+        3>&1 1>&2 2>&3) || return 1
+
+    printf '%s\n' "$ANA_DIZIN/$YEDEK_DIZINI/$secim"
+}
+
+# Whiptail ana menüsü
+tui_baslat() {
+    local secim klasor arsiv hedef saat dakika
+
+    bagimliliklari_kontrol_et whiptail fold || return 1
+
+    if [[ ! -t 0 || ! -t 1 || ! -t 2 ]]; then
+        echo "Hata: TUI için etkileşimli terminal gereklidir." >&2
+        return 1
+    fi
+
+    while true; do
+        secim=$(whiptail \
+            --title "PardusBackup - Ana Menü" \
+            --menu "Yapmak istediğiniz işlemi seçiniz:" \
+            20 68 10 \
+            "1" "Yedek oluştur" \
+            "2" "Yedekleri listele" \
+            "3" "Arşiv içeriğini göster" \
+            "4" "Yedeği geri yükle" \
+            "5" "Eski yedekleri temizle" \
+            "6" "Rapor oluştur" \
+            "7" "Otomatik rapor planla" \
+            "8" "Zamanlanmış görevi göster" \
+            "9" "Zamanlanmış görevi kaldır" \
+            "10" "Çıkış" \
+            3>&1 1>&2 2>&3) || return 0
+
+        case "$secim" in
+            1)
+                klasor=$(tui_girdi "Yedekleme" \
+                    "Yedeklenecek klasörün tam yolunu giriniz:") ||
+                    continue
+                tui_islem --yedek-al "$klasor"
+                ;;
+
+            2)
+                tui_islem --listele
+                ;;
+
+            3)
+                arsiv=$(tui_arsiv_sec) || continue
+                tui_islem --icerik "$arsiv"
+                ;;
+
+            4)
+                arsiv=$(tui_arsiv_sec) || continue
+
+                hedef=$(tui_girdi "Geri yükleme" \
+                    "Henüz mevcut olmayan hedef klasörün yolunu giriniz:") ||
+                    continue
+
+                tui_islem --geri-yukle "$arsiv" "$hedef"
+                ;;
+
+            5)
+                if whiptail --title "Temizleme onayı" \
+                    --yesno "Saklama sınırını aşan eski yedekler silinecek. Devam edilsin mi?" \
+                    12 68; then
+                    tui_islem --temizle
+                fi
+                ;;
+
+            6)
+                tui_islem --rapor
+                ;;
+
+            7)
+                saat=$(tui_girdi "Rapor zamanlama" \
+                    "Saat giriniz (0-23):" "9") || continue
+
+                dakika=$(tui_girdi "Rapor zamanlama" \
+                    "Dakika giriniz (0-59):" "0") || continue
+
+                tui_islem --cron-ekle "$dakika" "$saat"
+                ;;
+
+            8)
+                tui_islem --cron-listele
+                ;;
+
+            9)
+                if whiptail --title "Görev kaldırma" \
+                    --yesno "PardusBackup rapor görevi kaldırılsın mı?" \
+                    12 68; then
+                    tui_islem --cron-kaldir
+                fi
+                ;;
+
+            10)
+                return 0
+                ;;
+        esac
+    done
+}
+
 komutlari_calistir() {
     local klasor
     local sonuc=0
@@ -786,6 +937,14 @@ case "${1:-}" in
             exit 1
         fi
         gui_baslat
+        ;;
+
+    --tui)
+        if [[ "$#" -ne 1 ]]; then
+            echo "Kullanım: ./yedek.sh --tui" >&2
+            exit 1
+        fi
+        tui_baslat
         ;;
 
     --cli)

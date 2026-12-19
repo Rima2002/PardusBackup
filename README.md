@@ -21,7 +21,7 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 - [x] Rapor oluşturma ve kalan disk alanını gösterme
 - [x] CLI komut satırı arayüzü
 - [x] Zenity grafik arayüzü
-- [ ] Whiptail terminal arayüzü
+- [x] Whiptail terminal arayüzü
 - [x] Cron ile otomatik rapor zamanlama
 - [x] Log ve hata kontrolü
 
@@ -220,6 +220,56 @@ görüntülenir.
 GUI testleri Ubuntu WSL ortamında gerçekleştirilmiştir.
 Cron arayüz testlerinde gerçek görevleri korumak amacıyla
 deneme crontab tablosu kullanılmıştır.
+
+## Terminal Kullanıcı Arayüzü (TUI)
+
+PardusBackup, Whiptail kullanarak terminal içerisinde
+menü tabanlı bir kullanıcı arayüzü sunmaktadır.
+
+Gerekli bağımlılığın kurulumu:
+
+```bash
+sudo apt install whiptail
+```
+
+TUI modunu başlatmak için:
+
+```bash
+./yedek.sh --tui
+```
+
+### Klavye Kontrolleri
+
+| Tuş | İşlev |
+|---|---|
+| Yukarı ve aşağı yön tuşları | Menüde gezinme |
+| Enter | Seçimi onaylama |
+| Tab | Düğmeler arasında geçiş |
+| Esc | İptal etme |
+
+TUI, GUI ve CLI arayüzleri aynı temel Bash
+fonksiyonlarını kullanmaktadır.
+
+### Manuel TUI Testleri
+
+| Test | Sonuç |
+|---|---|
+| Ana menünün açılması | Başarılı |
+| Yedek oluşturma | Başarılı |
+| Yedek listeleme | Başarılı |
+| Arşiv içeriğini görüntüleme | Başarılı |
+| Geri yükleme ve dosya karşılaştırma | Başarılı |
+| Otomatik yedek temizleme | Başarılı |
+| Rapor oluşturma | Başarılı |
+| Cron görevi ekleme | Başarılı |
+| Cron görevi listeleme | Başarılı |
+| Cron görevi kaldırma | Başarılı |
+| Diğer Cron görevlerini koruma | Başarılı |
+
+Testler Ubuntu WSL ortamında gerçekleştirilmiştir.
+Geri yüklenen dosyalar diff komutuyla karşılaştırılmıştır.
+Cron yönetimi testlerinde gerçek görevlerin korunması
+amacıyla deneme crontab tablosu kullanılmıştır.
 
 ## Otomatik Testler
 
