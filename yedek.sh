@@ -414,7 +414,7 @@ cron_yonet() (
             return 1
         fi
 
-        if [[ ! "$betik" =~ ^/[a-zA-Z0-9_./-]+$ ]]; then
+        if [[ ! "$betik" =~ ^/[abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-]+$ ]]; then
             echo "Hata: Cron için desteklenmeyen dosya yolu." >&2
             return 1
         fi
