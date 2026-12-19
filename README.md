@@ -1,4 +1,3 @@
-
 # PardusBackup
 
 ## Projenin Amacı
@@ -6,11 +5,19 @@
 Pardus işletim sistemi için Bash kullanılarak
 geliştirilen bir yedekleme ve geri yükleme aracıdır.
 
+Planlanan temel özellikler tamamlanmıştır. Ubuntu WSL ve Pardus 25.1 XFCE ortamlarında otomatik testler başarıyla çalıştırılmıştır.
+
 ## Ders Bilgileri
 
 - Ders: BLM0365 Linux Araçları ve Kabuk Programlama
-- Dönem: 2026-2027 Güz
+- Dönem: 2026–2027 Güz
 - Proje konusu: 3.3. Yedekleme ve Geri Yükleme Aracı
+
+## Proje Tanıtım Videosu
+
+PardusBackup projesinin Pardus işletim sistemi üzerinde kurulumu ve kullanımı, CLI, GUI ve TUI arayüzleri ile birlikte aşağıdaki videoda tanıtılmaktadır.
+
+[YouTube – PardusBackup Proje Tanıtım Videosu](https://youtu.be/2EZMplMgLTA)
 
 ## Özellikler
 
@@ -33,10 +40,6 @@ geliştirilen bir yedekleme ve geri yükleme aracıdır.
 - Git ve GitHub
 
 Hedef işletim sistemi: Pardus 25.1 XFCE.
-
-## Proje Durumu
-
-Planlanan temel özellikler tamamlanmıştır. Ubuntu WSL ve Pardus 25.1 XFCE ortamlarında otomatik testler başarıyla çalıştırılmıştır.
 
 ## Kurulum ve İlk Kullanım
 
@@ -85,118 +88,6 @@ printf 'Deneme\n' > test_verileri/ornek/not.txt
 ```
 
 Listelenen arşivlerden birinin yolunu kullanarak `--icerik` ve `--geri-yukle` işlemleri yapılabilir.
-
-## Yedekleme Raporu Oluşturma
-
-Rapor oluşturmak için aşağıdaki komut kullanılır:
-
-```bash
-./yedek.sh --rapor
-```
-
-Rapor içeriğinde aşağıdaki bilgiler bulunur:
-
-- Raporun oluşturulma tarihi ve saati
-- Mevcut yedek dosyaları
-- Yedek dosyalarının boyutları
-- Toplam yedek sayısı
-- Toplam yedek boyutu
-- Kalan disk alanı
-- Yedek saklama sınırı
-
-Oluşturulan raporlar tarih ve saat bilgisiyle birlikte
-`raporlar/` dizinine metin dosyası olarak kaydedilir.
-
-Yedek klasörü boş olsa bile rapor oluşturulabilir.
-
-## Log Kayıtları ve Hata Kontrolü
-
-Program, gerçekleştirilen işlemleri tarih, saat,
-işlem adı ve çıkış kodu bilgileriyle kaydeder.
-
-Log dosyaları `loglar/` dizininde otomatik olarak oluşturulur.
-
-- `islemler.log`: Başarılı ve başarısız işlem kayıtları.
-- `hatalar.log`: Hatalı işlemler ve hata mesajları.
-
-İşlem kayıtları `>>`, hata kayıtları ise `2>>`
-yönlendirme operatörleri kullanılarak dosyalara eklenir.
-
-İşlem kayıtlarını görüntülemek için:
-
-```bash
-cat loglar/islemler.log
-```
-
-Hata kayıtlarını görüntülemek için:
-
-```bash
-cat loglar/hatalar.log
-```
-
-### Bağımlılık Kontrolü
-
-Program, gerekli temel sistem komutlarının mevcut olup
-olmadığını `command -v` ile kontrol eder.
-
-Eksik bağımlılık tespit edildiğinde kullanıcıya hata
-mesajı gösterilir ve işlem başarısız çıkış koduyla sonlandırılır.
-
-## Cron ile Otomatik Zamanlama
-
-PardusBackup, Cron kullanarak belirlenen saat ve dakikada
-otomatik yedekleme raporu oluşturabilir.
-
-### Cron Görevi Ekleme
-
-Betik yolunda yalnızca İngilizce harfler, rakamlar ve `_`, `.`, `/`, `-` karakterleri kullanılabilir. Boşluk veya Türkçe karakter içeren yolları Cron kaydı için kullanmayın.
-
-Her gün saat 09.00'da rapor oluşturmak için:
-
-```bash
-./yedek.sh --cron-ekle 0 9
-```
-
-İlk parametre dakikayı (0-59), ikinci parametre
-saati (0-23) belirtir.
-
-### Cron Görevlerini Listeleme
-
-```bash
-./yedek.sh --cron-listele
-```
-
-### Cron Görevini Kaldırma
-
-```bash
-./yedek.sh --cron-kaldir
-```
-
-### Zamanlama Özellikleri
-
-- Saat ve dakika değerleri kontrol edilir.
-- Tekrar eden PardusBackup görevleri önlenir.
-- Mevcut görev yeniden eklenirse güncellenir.
-- Kullanıcının diğer Cron görevleri korunur.
-- Otomatik oluşturulan raporlar raporlar/ dizinine kaydedilir.
-- İşlem sonuçları log dosyalarına yazılır.
-
-Cron görevleri, PardusBackup:rapor işaretiyle diğer
-görevlerden ayrılır.
-
-Cron servisinin çalışıyor olması gerekmektedir.
-WSL ortamı kapalıyken otomatik görevlerin çalışması
-garanti edilmez.
-
-### Gerçek Cron Testi
-
-15 Aralık 2026 tarihinde Ubuntu WSL ortamında yapılan
-testte saat 11.49 için zamanlanan rapor, 11:49:01'de
-başarıyla oluşturulmuştur.
-
-İşlem logunda çıkış kodu 0 olarak kaydedilmiş ve test
-görevi kaldırıldıktan sonra mevcut Cron tablosunun
-değişmediği diff komutuyla doğrulanmıştır.
 
 ## Komut Satırı Arayüzü (CLI)
 
@@ -317,11 +208,123 @@ fonksiyonlarını kullanmaktadır.
 | Diğer Cron görevlerini koruma | Başarılı |
 
 Testler Ubuntu WSL ortamında gerçekleştirilmiştir.
-Geri yüklenen dosyalar diff komutuyla karşılaştırılmıştır.
+Geri yüklenen dosyalar `diff` komutuyla karşılaştırılmıştır.
 Cron yönetimi testlerinde gerçek görevlerin korunması
 amacıyla deneme crontab tablosu kullanılmıştır.
 
-## Teknik gereksinimler ve kod konumları
+## Yedekleme Raporu Oluşturma
+
+Rapor oluşturmak için aşağıdaki komut kullanılır:
+
+```bash
+./yedek.sh --rapor
+```
+
+Rapor içeriğinde aşağıdaki bilgiler bulunur:
+
+- Raporun oluşturulma tarihi ve saati
+- Mevcut yedek dosyaları
+- Yedek dosyalarının boyutları
+- Toplam yedek sayısı
+- Toplam yedek boyutu
+- Kalan disk alanı
+- Yedek saklama sınırı
+
+Oluşturulan raporlar tarih ve saat bilgisiyle birlikte
+`raporlar/` dizinine metin dosyası olarak kaydedilir.
+
+Yedek klasörü boş olsa bile rapor oluşturulabilir.
+
+## Log Kayıtları ve Hata Kontrolü
+
+Program, gerçekleştirilen işlemleri tarih, saat,
+işlem adı ve çıkış kodu bilgileriyle kaydeder.
+
+Log dosyaları `loglar/` dizininde otomatik olarak oluşturulur.
+
+- `islemler.log`: Başarılı ve başarısız işlem kayıtları.
+- `hatalar.log`: Hatalı işlemler ve hata mesajları.
+
+İşlem kayıtları `>>`, hata kayıtları ise `2>>`
+yönlendirme operatörleri kullanılarak dosyalara eklenir.
+
+İşlem kayıtlarını görüntülemek için:
+
+```bash
+cat loglar/islemler.log
+```
+
+Hata kayıtlarını görüntülemek için:
+
+```bash
+cat loglar/hatalar.log
+```
+
+### Bağımlılık Kontrolü
+
+Program, gerekli temel sistem komutlarının mevcut olup
+olmadığını `command -v` ile kontrol eder.
+
+Eksik bağımlılık tespit edildiğinde kullanıcıya hata
+mesajı gösterilir ve işlem başarısız çıkış koduyla sonlandırılır.
+
+## Cron ile Otomatik Zamanlama
+
+PardusBackup, Cron kullanarak belirlenen saat ve dakikada
+otomatik yedekleme raporu oluşturabilir.
+
+### Cron Görevi Ekleme
+
+Betik yolunda yalnızca İngilizce harfler, rakamlar ve `_`, `.`, `/`, `-` karakterleri kullanılabilir. Boşluk veya Türkçe karakter içeren yolları Cron kaydı için kullanmayın.
+
+Her gün saat 09.00'da rapor oluşturmak için:
+
+```bash
+./yedek.sh --cron-ekle 0 9
+```
+
+İlk parametre dakikayı (0-59), ikinci parametre
+saati (0-23) belirtir.
+
+### Cron Görevlerini Listeleme
+
+```bash
+./yedek.sh --cron-listele
+```
+
+### Cron Görevini Kaldırma
+
+```bash
+./yedek.sh --cron-kaldir
+```
+
+### Zamanlama Özellikleri
+
+- Saat ve dakika değerleri kontrol edilir.
+- Tekrar eden PardusBackup görevleri önlenir.
+- Mevcut görev yeniden eklenirse güncellenir.
+- Kullanıcının diğer Cron görevleri korunur.
+- Otomatik oluşturulan raporlar `raporlar/` dizinine kaydedilir.
+- İşlem sonuçları log dosyalarına yazılır.
+
+Cron görevleri, `PardusBackup:rapor` işaretiyle diğer
+görevlerden ayrılır.
+
+Cron servisinin çalışıyor olması gerekmektedir.
+WSL ortamı kapalıyken otomatik görevlerin çalışması
+garanti edilmez.
+
+### Gerçek Cron Testi
+
+15 Aralık 2026 tarihinde Ubuntu WSL ortamında yapılan
+testte saat 11.49 için zamanlanan rapor, 11:49:01'de
+başarıyla oluşturulmuştur.
+
+İşlem logunda çıkış kodu 0 olarak kaydedilmiş ve test
+görevi kaldırıldıktan sonra mevcut Cron tablosunun
+değişmediği `diff` komutuyla doğrulanmıştır.
+
+## Teknik Gereksinimler ve Kod Konumları
 
 Satırlar, dosyaların ilk satırı 1 kabul edilerek boş satırlar dahil sayılmıştır.
 
@@ -363,7 +366,7 @@ Satırlar, dosyaların ilk satırı 1 kabul edilerek boş satırlar dahil sayıl
 ## Otomatik Testler
 
 Programın temel işlevlerini doğrulamak için
-test.sh isimli otomatik test betiği geliştirilmiştir.
+`test.sh` isimli otomatik test betiği geliştirilmiştir.
 
 Testleri çalıştırmak için:
 
@@ -397,14 +400,10 @@ chmod +x test.sh
 | Geçersiz CLI parametrelerinin kontrolü | Başarılı |
 | Manuel yedek temizleme ve ilgisiz arşivlerin korunması | Başarılı |
 
-Ubuntu WSL ortamında 20 testin tamamı başarılı olmuştur.
+Ubuntu WSL ve Pardus 25.1 XFCE ortamlarında 20 testin tamamı başarılı olmuştur.
 
 Testler geçici bir dizinde gerçekleştirilir.
 Mevcut proje yedekleri testlerden etkilenmez.
-
-Pardus 25.1 XFCE ortamında da 20 testin tamamı başarılı olmuştur (19 Aralık 2026).
-
-
 
 ## Pardus Uyumluluk Testleri
 
